@@ -274,7 +274,7 @@ F.dataStartMonth = () => {
   const dates = [
     ...(state.accountAdjustments || []).map(x => monthKey(x.adjustment_date)),
     ...(state.debtAdjustments || []).map(x => monthKey(x.adjustment_date)),
-    ...(state.transactions || []).map(t => monthKey(t.transaction_date))
+    ...(state.fullTransactions || []).map(t => monthKey(t.transaction_date))
   ].filter(Boolean).sort();
   return dates[0] || localMonth();
 };

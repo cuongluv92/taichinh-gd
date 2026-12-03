@@ -3,13 +3,17 @@
 // ==========================================================================
 'use strict';
 
+function setMonthTransactions(transactions) {
+  state.transactions = (transactions || []).filter(t => monthKey(t.transaction_date) === state.month);
+}
+
 function applyBootstrap(d) {
   state.household = d.household || {};
   state.base = state.household.base_currency || 'JPY';
   state.accounts = d.accounts || [];
   state.categories = d.categories || [];
   state.categoryVersions = d.category_versions || [];
-  state.transactions = d.transactions || [];
+  setMonthTransactions(d.transactions);
   $('#familyNameSide').textContent = state.household.name || 'Gia đình';
 }
 
@@ -108,7 +112,7 @@ async function refresh() {
   if (state.month !== localMonth()) {
     const md = await api.core('month', { month: monthDate(state.month) });
     state.categories = md.categories || state.categories;
-    state.transactions = md.transactions || state.transactions;
+    if (md.transactions) setMonthTransactions(md.transactions);
   }
   await loadExtras(state.month);
   state.view = view;
@@ -121,7 +125,7 @@ async function loadMonth(m) {
     const d = await api.core('month', { month: monthDate(m) });
     state.month = m;
     state.categories = d.categories || [];
-    state.transactions = d.transactions || [];
+    setMonthTransactions(d.transactions);
     await loadExtras(m);
     render();
   } catch (e) { toast(e.message, true); }

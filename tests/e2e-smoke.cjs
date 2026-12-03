@@ -72,7 +72,6 @@ for (let i = 23; i >= 0; i--) {
   FULL_TX.push(tx({ category_id: 'vr1', transaction_type: 'expense', amount: 42000 + (i % 3) * 4000, transaction_date: `${m}-15` }));
   FULL_TX.push(tx({ category_id: 'vr2', transaction_type: 'expense', amount: 10000 + (i % 4) * 1000, transaction_date: `${m}-20` }));
 }
-const MONTH_TX = FULL_TX.filter(t => t.transaction_date.startsWith(MONTH));
 const DELETED_TX = [tx({ category_id: 'vr1', transaction_type: 'expense', amount: 7000, transaction_date: `${MONTH}-12`, note: 'Nhầm', deleted_at: `${MONTH}-16T10:00:00Z` })];
 
 const ADJUSTMENTS = [
@@ -133,7 +132,7 @@ function newId(prefix) { return `${prefix}${++seq}`; }
 const RPC_HANDLERS = {
   taichinh_gd_api: (action, body) => {
     const p = body?.p_payload || {};
-    if (action === 'bootstrap' || action === 'month') return { household: { name: 'Nguyễn Gia', base_currency: 'JPY' }, accounts: ACCOUNTS, categories: CATEGORIES, category_versions: [], transactions: MONTH_TX };
+    if (action === 'bootstrap' || action === 'month') return { household: { name: 'Nguyễn Gia', base_currency: 'JPY' }, accounts: ACCOUNTS, categories: CATEGORIES, category_versions: [], transactions: FULL_TX };
     if (action === 'export') return { transactions: FULL_TX };
     if (action === 'save_account') {
       if (p.id) { const row = ACCOUNTS.find(x => x.id === p.id); if (row) Object.assign(row, p); return { ok: true, id: p.id }; }
@@ -152,7 +151,7 @@ const RPC_HANDLERS = {
       if (i < 0) return { ok: false };
       const [row] = DELETED_TX.splice(i, 1);
       delete row.deleted_at;
-      MONTH_TX.push(row);
+      FULL_TX.push(row);
       return { ok: true };
     }
     return { ok: true, id: 'x' };
@@ -445,6 +444,7 @@ const RPC_HANDLERS = {
 
   async function newPage() {
     const page = await browser.newPage();
+    await page.clock.setFixedTime(new Date(`${MONTH}-20T12:00:00`));
     page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
     page.on('pageerror', err => consoleErrors.push('pageerror: ' + err.message));
     page.on('dialog', d => d.dismiss().catch(() => {}));
@@ -473,6 +473,20 @@ const RPC_HANDLERS = {
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForSelector('#app:not(.hidden)', { timeout: 8000 });
   results.push('BOOT: app shell visible after fixture bootstrap - OK');
+
+  const salaryRow = page.locator('.money-column.income .money-line', { hasText: 'Lương C' });
+  for (const month of [MONTH, addMonths(MONTH, -1), MONTH]) {
+    const picker = page.locator('#monthPicker');
+    if (await picker.inputValue() !== month) {
+      await picker.fill(month);
+      await page.getByRole('heading', { name: `Tháng ${month.replace('-', '/')}`, exact: true }).waitFor();
+    }
+    results.push(`  Lương C for ${month} totals only that month's salary: ${/Đã thu ￥300,000/.test(await salaryRow.innerText())}`);
+    await salaryRow.click();
+    const transactions = page.locator('.tx-row-btn');
+    results.push(`  Lương C for ${month} lists only that month's transaction: ${await transactions.count() === 1 && (await transactions.first().innerText()).includes(`${month}-05`)}`);
+    await page.keyboard.press('Escape');
+  }
 
   // Every card in a given row of a grid (money-board columns, dashboard's
   // two report columns) must render the same height — align-items:stretch
