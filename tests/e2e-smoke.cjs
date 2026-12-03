@@ -526,6 +526,37 @@ const RPC_HANDLERS = {
   await page.waitForSelector('#toast.show', { timeout: 1500 }).then(async () => results.push(`CLICK a bar in Thu nhập vs Chi tiêu: toast shows the exact amounts ("${await page.textContent('#toast')}")`)).catch(() => results.push('CLICK a bar in Thu nhập vs Chi tiêu: no toast - FAIL'));
   await page.screenshot({ path: path.join(SHOT_DIR, 'shot-dashboard-1440.png'), fullPage: true });
 
+  // A future month in the selected calendar year must count in year mode.
+  FULL_TX.push(
+    tx({ category_id: 'inc1', transaction_type: 'income', amount: 100000, transaction_date: '2026-12-05' }),
+    tx({ category_id: 'fx1', transaction_type: 'expense', amount: 10000, transaction_date: '2026-12-27' })
+  );
+  CARD_EXPENSES.push({ card_account_id: 'card', expense_date: '2026-12-15', amount: 2000 });
+  INSTALLMENTS.push({ card_account_id: 'card', schedule: [{ payment_month: '2026-12-01', principal_amount: 3000 }] });
+  await page.evaluate(() => window.refresh());
+  const expenseChart = page.locator('section.card', { has: page.getByRole('heading', { name: /^Cơ cấu chi tiêu (tháng|năm)$/ }) });
+  const allocationChart = page.locator('section.card', { has: page.getByRole('heading', { name: /^Phân bổ thu nhập (tháng|năm)$/ }) });
+  const legendAmount = (chart, label) => chart.locator('.chart-legend > div', {
+    has: page.locator('.legend-label', { hasText: label })
+  }).locator('strong').textContent();
+  await expenseChart.getByRole('button', { name: 'Năm', exact: true }).click();
+  results.push(`  Annual expenses include December categories, cards and installments: ${/865,000/.test(await legendAmount(expenseChart, /^Nhà ở$/)) && /12,000/.test(await legendAmount(expenseChart, /^Thẻ$/)) && /3,000/.test(await legendAmount(expenseChart, /^Trả góp$/))}`);
+  results.push(`  Changing expense mode leaves allocation in its selected month: ${await allocationChart.getByRole('button', { name: 'Tháng', exact: true }).getAttribute('aria-pressed') === 'true'}`);
+  await allocationChart.getByRole('button', { name: 'Năm', exact: true }).click();
+  results.push(`  Annual allocation uses the year's net remaining income: ${/2,664,000/.test(await legendAmount(allocationChart, /^Còn dư$/))}`);
+  await page.fill('#monthPicker', '2025-12');
+  await expenseChart.getByText('Năm 2025 · Tháng 1–12', { exact: true }).waitFor();
+  results.push(`  The year of the newly selected month drives both annual charts: ${/1,140,000/.test(await legendAmount(expenseChart, /^Nhà ở$/)) && await allocationChart.getByText('Năm 2025', { exact: false }).count() === 1}`);
+  await expenseChart.getByRole('button', { name: 'Tháng', exact: true }).click();
+  results.push(`  Switching back to monthly expenses restores the selected month's figures: ${/95,000/.test(await legendAmount(expenseChart, /^Nhà ở$/))}`);
+  await allocationChart.getByRole('button', { name: 'Tháng', exact: true }).click();
+  FULL_TX.splice(-2);
+  CARD_EXPENSES.pop();
+  INSTALLMENTS.pop();
+  await page.fill('#monthPicker', MONTH);
+  await expenseChart.getByText('2026/09', { exact: true }).waitFor();
+  await page.evaluate(() => window.refresh());
+
   // ---- Chi tiêu: 4 columns now (Nợ removed) ----
   await page.click('[data-view="budget"]');
   await page.waitForSelector('.money-board');

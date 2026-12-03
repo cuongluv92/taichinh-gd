@@ -1,8 +1,6 @@
 // ==========================================================================
-// Tổng quan — month-only report. Uses ONLY the selected month's income/
-// expense + Thẻ & trả góp data (F.statsFor). Nợ moved entirely to Tài sản —
-// it never appears here, not in the KPIs, not in Tổng chi tiêu tháng, not
-// in any list. Never reads accounts, never reads investments either.
+// Tổng quan — monthly KPIs and spending/income charts from transactions,
+// card expenses, and installment schedules.
 // ==========================================================================
 'use strict';
 
@@ -19,17 +17,46 @@ function compareText(cur, prev, label) {
 const momText = (cur, prev) => compareText(cur, prev, 'tháng trước');
 const yoyText = (cur, prev) => compareText(cur, prev, 'cùng kỳ năm trước');
 
-// Same slices as "Cơ cấu chi tiêu tháng" (expenseComposition), plus one
-// more: "Còn dư" — the unspent leftover (s.remaining) — so this pie's
-// total is the FULL thu nhập tháng (100%), not just what got spent. Only
-// added when remaining > 0 (a negative remaining/overspend has no "dư"
-// slice to show; donutSvg already drops non-positive values on its own).
-function incomeAllocationHtml(expenseComposition, remaining) {
-  const items = expenseComposition.slice();
-  if (remaining > 0) items.push({ label: 'Còn dư', value: remaining });
+const dashboardBreakdownPeriod = { expense: 'month', income: 'month' };
+function setDashboardBreakdownPeriod(kind, period) {
+  dashboardBreakdownPeriod[kind] = period;
+  render();
+}
+
+function dashboardBreakdown(months, monthlyStats) {
+  const totals = monthlyStats.reduce((acc, s) => {
+    acc.income += s.income;
+    acc.remaining += s.remaining;
+    acc.card += s.card;
+    acc.installment += s.installment;
+    return acc;
+  }, { income: 0, remaining: 0, card: 0, installment: 0 });
+  const items = F.expenseByCategory(months.flatMap(month => F.periodTransactions(month)));
+  if (totals.card > 0) items.push({ label: 'Thẻ', value: totals.card });
+  if (totals.installment > 0) items.push({ label: 'Trả góp', value: totals.installment });
+  return { ...totals, items };
+}
+
+function dashboardBreakdownCard(kind, title, breakdown) {
+  const period = dashboardBreakdownPeriod[kind];
+  const yearly = period === 'year';
+  const periodLabel = yearly ? `Năm ${state.month.slice(0, 4)} · Tháng 1–12` : fmtMonthKey(state.month);
+  const items = breakdown.items.slice();
+  if (kind === 'income' && breakdown.remaining > 0) items.push({ label: 'Còn dư', value: breakdown.remaining });
   items.sort((a, b) => b.value - a.value);
-  if (!items.length) return '<div class="empty">Chưa có giao dịch thực tế trong tháng này.</div>';
-  return `<div class="donut-layout">${donutSvg(items)}${legendHtml(items)}</div>`;
+  const chart = items.length
+    ? `<div class="donut-layout">${donutSvg(items)}${legendHtml(items, kind === 'expense' ? breakdown.income : null)}</div>`
+    : `<div class="empty">Chưa có giao dịch thực tế trong ${yearly ? 'năm' : 'tháng'} này.</div>`;
+  return `<section class="card section">
+    <div class="section-head">
+      <div><h2>${title} ${yearly ? 'năm' : 'tháng'}</h2><p>${periodLabel}${kind === 'income' ? ' · Gồm cả phần Còn dư' : ''}</p></div>
+      <div class="row wrap" role="group" aria-label="Kỳ xem ${title.toLowerCase()}">
+        <button type="button" class="btn sm ${yearly ? '' : 'primary'}" aria-pressed="${!yearly}" ${act('setDashboardBreakdownPeriod', kind, 'month')}>Tháng</button>
+        <button type="button" class="btn sm ${yearly ? 'primary' : ''}" aria-pressed="${yearly}" ${act('setDashboardBreakdownPeriod', kind, 'year')}>Năm</button>
+      </div>
+    </div>
+    ${chart}
+  </section>`;
 }
 
 // "Thu nhập vs Chi tiêu" toggle — was two separate charts (a rolling
@@ -68,16 +95,11 @@ function yearOverYearHtml() {
 function renderDashboard() {
   const s = F.statsFor(state.month);
   const incomePlan = incomePlanTotal();
-  // F.expenseByCategory only sums category-based Chi cố định/Chi biến động
-  // transactions — Thẻ and Trả góp are each their own independent ledger,
-  // never a category transaction, so they need to be folded in explicitly
-  // as two separate slices for this donut to actually represent 100% of
-  // Tổng chi tiêu tháng (s.expense), matching what the KPI above already
-  // breaks down as "Cố định + Biến động + Thẻ + Trả góp".
-  const expenseComposition = F.expenseByCategory(F.periodTransactions(state.month));
-  if (s.card > 0) expenseComposition.push({ label: 'Thẻ', value: s.card });
-  if (s.installment > 0) expenseComposition.push({ label: 'Trả góp', value: s.installment });
-  expenseComposition.sort((a, b) => b.value - a.value);
+  const breakdowns = { month: dashboardBreakdown([state.month], [s]) };
+  if (Object.values(dashboardBreakdownPeriod).includes('year')) {
+    const months = F.yearMonthKeys(state.month.slice(0, 4));
+    breakdowns.year = dashboardBreakdown(months, months.map(month => month === state.month ? s : F.statsFor(month)));
+  }
   const prevStats = F.statsFor(addMonths(state.month, -1));
   const hasAnyActivity = (state.transactions || []).some(t => ['income', 'expense'].includes(t.transaction_type)) || s.card > 0 || s.installment > 0;
   const ratio = pctText(s.expense, s.income);
@@ -102,10 +124,7 @@ function renderDashboard() {
       </div>
       ${trendSvg(dashboardChartMonthKeys())}
     </section>
-    <section class="card section">
-      <div class="section-head"><div><h2>Cơ cấu chi tiêu tháng</h2><p>${fmtMonthKey(state.month)}</p></div></div>
-      ${expenseComposition.length ? `<div class="donut-layout">${donutSvg(expenseComposition)}${legendHtml(expenseComposition, s.income)}</div>` : '<div class="empty">Chưa có giao dịch thực tế trong tháng này.</div>'}
-    </section>
+    ${dashboardBreakdownCard('expense', 'Cơ cấu chi tiêu', breakdowns[dashboardBreakdownPeriod.expense])}
   </div>
 
   <div class="grid section-grid mt-16">
@@ -116,12 +135,9 @@ function renderDashboard() {
       </section>
     </div>
     <div class="dash-col">
-      <section class="card section">
-        <div class="section-head"><div><h2>Phân bổ thu nhập tháng</h2><p>${fmtMonthKey(state.month)} — gồm cả phần Còn dư chưa dùng</p></div></div>
-        ${incomeAllocationHtml(expenseComposition, s.remaining)}
-      </section>
+      ${dashboardBreakdownCard('income', 'Phân bổ thu nhập', breakdowns[dashboardBreakdownPeriod.income])}
     </div>
   </div>`;
 }
 
-Object.assign(window, { renderDashboard, incomePlanTotal, setDashboardChartMode, showMonthBarAmounts });
+Object.assign(window, { renderDashboard, incomePlanTotal, setDashboardChartMode, setDashboardBreakdownPeriod, showMonthBarAmounts });
