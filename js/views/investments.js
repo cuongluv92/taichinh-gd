@@ -89,8 +89,8 @@ function investmentCardNisa(inv) {
         ${simulationWidget(inv)}
       </div>
       <div class="invest-actions-col">
-        ${accountActions}
         <button class="btn sm primary" ${act('openNisaHolding', inv.id)}>＋ Thêm quỹ/ETF</button>
+        ${accountActions}
         <button class="btn sm" ${act('openInvestmentEventHistory', inv.id)}>Xem lịch sử</button>
         <button class="btn sm" ${act('openInvestmentNew', inv.id)}>Sửa</button>
         <button class="btn sm" ${act('deleteInvestment', inv.id)}>Xóa</button>

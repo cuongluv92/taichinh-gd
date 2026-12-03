@@ -171,11 +171,11 @@ function openColumnSettings(kind) {
   const m = COLUMN_META[kind], cats = columnCategories(kind);
   const dlg = $('#modal'), mb = $('#modalBody'), form = $('#modalForm');
   mb.innerHTML = `<div class="modal-head"><h3>Lập kế hoạch · ${esc(m.title)}</h3><button class="mini-btn" type="button" aria-label="Đóng" data-close>✕</button></div>
+  ${modalToolbar('<button type="button" class="btn primary" id="columnAddRow">＋ Thêm mục mới</button>')}
   <div class="modal-content">
     <p class="note">Đây là số tiền KẾ HOẠCH (ngân sách dự kiến), chưa phải giao dịch thực tế. Áp dụng từ tháng bạn chọn; các tháng trước giữ nguyên.</p>
     <div class="field"><label>Áp dụng từ tháng</label><input id="columnEffective" type="month" value="${esc(state.month)}" required></div>
     <div id="columnRows" class="stack mt-10">${cats.map(c => columnRowHtml(kind, c)).join('') || '<div class="empty compact">Chưa có mục nào.</div>'}</div>
-    <button type="button" class="btn mt-10" id="columnAddRow">＋ Thêm mục mới</button>
   </div>
   <div class="modal-actions"><button class="btn" type="button" data-close>Hủy</button><button class="btn primary" type="submit">Lưu cả cột</button></div>`;
   refreshColumnMoveButtons();
@@ -244,8 +244,8 @@ function openAccountColumnManager() {
   const items = F.activeAccounts().filter(a => ['cash', 'bank', 'savings'].includes(a.account_type));
   infoModal('Quản lý · Tiền mặt & ngân hàng', `
     <div class="list">${items.map(a => `<div class="tx"><div class="tx-main"><strong>${esc(a.name)}</strong><span>${esc(ACCOUNT_TYPE_LABEL[a.account_type] || a.account_type)} · ${money(F.accountBalance(a), a.currency)}</span></div>
-      <div class="tx-actions"><button class="btn sm" ${act('reopenAfterModal', 'openAccount', a.id)}>Sửa</button><button class="btn sm" ${act('deleteAccount', a.id)}>Xóa</button></div></div>`).join('') || '<div class="empty compact">Chưa có tài khoản</div>'}</div>
-    <div class="row mt-14 wrap"><button class="btn primary" ${act('reopenAfterModal', 'openAccount')}>＋ Thêm tài khoản</button></div>`);
+      <div class="tx-actions"><button class="btn sm" ${act('reopenAfterModal', 'openAccount', a.id)}>Sửa</button><button class="btn sm" ${act('deleteAccount', a.id)}>Xóa</button></div></div>`).join('') || '<div class="empty compact">Chưa có tài khoản</div>'}</div>`,
+    `<button class="btn primary" ${act('reopenAfterModal', 'openAccount')}>＋ Thêm tài khoản</button>`);
 }
 
 // ---------------- Tài sản: manual +Tiền / −Tiền adjustments ----------------
@@ -280,13 +280,11 @@ function openAccountAdjustmentHistory(accountId) {
   const months = [...new Set(rows.map(x => monthKey(x.adjustment_date)))].sort().reverse();
   infoModal(`Lịch sử điều chỉnh · ${esc(a.name)}`, `
     <div class="field"><label>Lọc theo tháng</label><select id="adjHistFilter"><option value="">Tất cả</option>${months.map(m => `<option value="${m}">${fmtMonthKey(m)}</option>`).join('')}</select></div>
-    <div class="list mt-10" id="adjHistList">${rows.map(accountAdjustmentRow).join('') || '<div class="empty compact">Chưa có lần điều chỉnh nào.</div>'}</div>
-    <div class="row mt-14 wrap">
-      <button class="btn primary" ${act('reopenAfterModal', 'openAccountAdjustment', accountId, 'increase')}>＋ Tiền</button>
+    <div class="list mt-10" id="adjHistList">${rows.map(accountAdjustmentRow).join('') || '<div class="empty compact">Chưa có lần điều chỉnh nào.</div>'}</div>`,
+    `<button class="btn primary" ${act('reopenAfterModal', 'openAccountAdjustment', accountId, 'increase')}>＋ Tiền</button>
       <button class="btn" ${act('reopenAfterModal', 'openAccountAdjustment', accountId, 'decrease')}>− Tiền</button>
       <button class="btn" ${act('reopenAfterModal', 'openAccount', accountId)}>Sửa</button>
-      <button class="btn" ${act('reopenAfterModal', 'openRecurringManager', 'account', accountId)}>🔁 Định kỳ</button>
-    </div>`);
+      <button class="btn" ${act('reopenAfterModal', 'openRecurringManager', 'account', accountId)}>🔁 Định kỳ</button>`);
   $('#adjHistFilter').addEventListener('change', e => {
     const m = e.target.value;
     const filtered = m ? rows.filter(x => monthKey(x.adjustment_date) === m) : rows;
@@ -323,8 +321,8 @@ function openRecurringManager(targetType, targetId) {
   const items = F.recurringItemsFor(targetType, targetId);
   infoModal(`Khoản định kỳ · ${esc(recurringTargetName(targetType, targetId))}`, `
     <p class="note">Xác nhận mỗi tháng để ghi nhận thật vào số dư — chưa xác nhận thì chưa tính. Bỏ qua nếu tháng này không có khoản đó.</p>
-    <div class="list">${items.map(recurringItemRow).join('') || '<div class="empty compact">Chưa có khoản định kỳ nào.</div>'}</div>
-    <button class="btn primary mt-14" ${act('reopenAfterModal', 'openRecurringItemForm', targetType, targetId)}>＋ Thêm khoản định kỳ</button>`);
+    <div class="list">${items.map(recurringItemRow).join('') || '<div class="empty compact">Chưa có khoản định kỳ nào.</div>'}</div>`,
+    `<button class="btn primary" ${act('reopenAfterModal', 'openRecurringItemForm', targetType, targetId)}>＋ Thêm khoản định kỳ</button>`);
 }
 function openRecurringItemForm(targetType, targetId, id = '') {
   const item = id ? (state.recurringAccountItems || []).find(x => x.id === id) : null;
@@ -444,8 +442,8 @@ function openInvestmentColumnManager() {
   const items = F.investments().filter(inv => (inv.currency || state.base) === state.base && !inv.parent_investment_id);
   infoModal('Quản lý · Đầu tư', `
     <div class="list">${items.map(inv => `<div class="tx"><div class="tx-main"><strong>${esc(inv.name)}</strong><span>${esc(INVESTMENT_KIND_LABEL[inv.kind] || '')} · ${money(F.investmentCurrentValue(inv), inv.currency)}</span></div>
-      <div class="tx-actions"><button class="btn sm" ${act('reopenAfterModal', 'openInvestmentNew', inv.id)}>Sửa</button><button class="btn sm" ${act('deleteInvestment', inv.id)}>Xóa</button></div></div>`).join('') || '<div class="empty compact">Chưa có khoản đầu tư</div>'}</div>
-    <div class="row mt-14 wrap"><button class="btn primary" ${act('reopenAfterModal', 'openInvestmentNew')}>＋ Thêm khoản đầu tư</button></div>`);
+      <div class="tx-actions"><button class="btn sm" ${act('reopenAfterModal', 'openInvestmentNew', inv.id)}>Sửa</button><button class="btn sm" ${act('deleteInvestment', inv.id)}>Xóa</button></div></div>`).join('') || '<div class="empty compact">Chưa có khoản đầu tư</div>'}</div>`,
+    `<button class="btn primary" ${act('reopenAfterModal', 'openInvestmentNew')}>＋ Thêm khoản đầu tư</button>`);
 }
 
 // ---- Quỹ/ETF bên trong một tài khoản NISA — một khoản đầu tư kind='securities'
@@ -561,10 +559,8 @@ function openInvestmentEventHistory(investmentId) {
        ${inv.kind === 'savings_interest' ? `<button class="btn" ${act('reopenAfterModal', 'openInvestmentEvent', investmentId, 'interest')}>Nhận lãi</button>` : ''}
        <button class="btn" ${act('reopenAfterModal', 'openInvestmentEvent', investmentId, 'valuation')}>Cập nhật giá trị</button>`;
   infoModal(`Lịch sử · ${esc(inv.name)}`, `
-    <div class="list">${rows.map(x => investmentEventRow(x, investmentId, isSecurities)).join('') || '<div class="empty compact">Chưa có lịch sử nào.</div>'}</div>
-    <div class="row mt-14 wrap">${actions}
-      <button class="btn" ${act('reopenAfterModal', 'openInvestmentNew', investmentId)}>Sửa</button>
-    </div>`);
+    <div class="list">${rows.map(x => investmentEventRow(x, investmentId, isSecurities)).join('') || '<div class="empty compact">Chưa có lịch sử nào.</div>'}</div>`,
+    `${actions}<button class="btn" ${act('reopenAfterModal', 'openInvestmentNew', investmentId)}>Sửa</button>`);
 }
 
 // ---- Kế hoạch góp hàng tháng (NISA + Tiết kiệm sinh lời) ----
@@ -633,8 +629,8 @@ function openDebtColumnManager(direction) {
       const meta = [d.counterparty ? esc(d.counterparty) : '', d.due_date ? `<span class="due-date-tag">Đáo hạn ${esc(String(d.due_date).slice(0, 10))}</span>` : ''].filter(Boolean).join(' · ');
       return `<div class="tx"><div class="tx-main"><strong>${esc(d.name)}</strong><span>${meta}${meta ? ' · ' : ''}${money(F.debtBalance(d), d.currency)}</span></div>
       <div class="tx-actions"><button class="btn sm" ${act('reopenAfterModal', 'openDebt', d.id, d.direction)}>Sửa</button><button class="btn sm" ${act('deleteDebt', d.id)}>Xóa</button></div></div>`;
-    }).join('') || `<div class="empty compact">Chưa có ${esc(direction === 'receivable' ? 'khoản phải thu' : 'khoản nợ')}</div>`}</div>
-    <div class="row mt-14 wrap"><button class="btn primary" ${act('reopenAfterModal', 'openDebt', '', direction)}>＋ Thêm</button></div>`);
+    }).join('') || `<div class="empty compact">Chưa có ${esc(direction === 'receivable' ? 'khoản phải thu' : 'khoản nợ')}</div>`}</div>`,
+    `<button class="btn primary" ${act('reopenAfterModal', 'openDebt', '', direction)}>＋ Thêm</button>`);
 }
 function openDebtAdjustment(debtId, direction = 'increase', id = '') {
   const d = F.debts().find(x => x.id === debtId); if (!d) return toast('Không tìm thấy khoản nợ.', true);
@@ -680,13 +676,11 @@ function openDebtAdjustmentHistory(debtId) {
       <div class="field"><label>Lọc theo tháng</label><select id="debtAdjFilterMonth"><option value="">Tất cả</option>${months.map(m => `<option value="${m}">${fmtMonthKey(m)}</option>`).join('')}</select></div>
       <div class="field"><label>Lọc theo năm</label><select id="debtAdjFilterYear"><option value="">Tất cả</option>${years.map(y => `<option value="${y}">${y}</option>`).join('')}</select></div>
     </div>
-    <div class="list mt-10" id="debtAdjHistList">${rows.map(debtAdjustmentRow).join('') || '<div class="empty compact">Chưa có lần điều chỉnh nào.</div>'}</div>
-    <div class="row mt-14 wrap">
-      <button class="btn primary" ${act('reopenAfterModal', 'openDebtAdjustment', debtId, 'increase')}>${esc(lbl.increase)}</button>
+    <div class="list mt-10" id="debtAdjHistList">${rows.map(debtAdjustmentRow).join('') || '<div class="empty compact">Chưa có lần điều chỉnh nào.</div>'}</div>`,
+    `<button class="btn primary" ${act('reopenAfterModal', 'openDebtAdjustment', debtId, 'increase')}>${esc(lbl.increase)}</button>
       <button class="btn" ${act('reopenAfterModal', 'openDebtAdjustment', debtId, 'decrease')}>${esc(lbl.decrease)}</button>
       <button class="btn" ${act('reopenAfterModal', 'openDebt', debtId, d.direction)}>Sửa</button>
-      <button class="btn" ${act('reopenAfterModal', 'openRecurringManager', 'debt', debtId)}>🔁 Định kỳ</button>
-    </div>`);
+      <button class="btn" ${act('reopenAfterModal', 'openRecurringManager', 'debt', debtId)}>🔁 Định kỳ</button>`);
   const applyFilter = () => {
     const m = $('#debtAdjFilterMonth').value, y = $('#debtAdjFilterYear').value;
     const filtered = rows.filter(x => (!m || monthKey(x.adjustment_date) === m) && (!y || yearKey(x.adjustment_date) === y));
@@ -760,10 +754,11 @@ function openCardLedger(cardId) {
     <div class="balance-card"><span>Tổng tháng ${fmtMonthKey(state.month)}</span><strong>${esc(money(monthTotal, card.currency))}</strong></div>
     <h4 class="mt-14">Chi tiêu thẻ</h4>
     <div class="list">${expenses.map(cardExpenseRow).join('') || '<div class="empty compact">Chưa có khoản chi nào.</div>'}</div>
-    <div class="row mt-10"><button class="btn primary" ${act('reopenAfterModal', 'openCardExpenseForm', cardId, 'detail')}>＋ Thêm khoản chi</button><button class="btn" ${act('reopenAfterModal', 'openCardExpenseForm', cardId, 'lump')}>＋ Nhập tổng theo tháng</button></div>
     <h4 class="mt-16">Trả góp</h4>
-    <div class="list">${installments.map(installmentRow).join('') || '<div class="empty compact">Chưa có khoản trả góp nào.</div>'}</div>
-    <button class="btn primary mt-10" ${act('reopenAfterModal', 'openInstallment', cardId)}>＋ Thêm khoản trả góp</button>`);
+    <div class="list">${installments.map(installmentRow).join('') || '<div class="empty compact">Chưa có khoản trả góp nào.</div>'}</div>`,
+    `<button class="btn primary" ${act('reopenAfterModal', 'openCardExpenseForm', cardId, 'detail')}>＋ Thêm khoản chi</button>
+      <button class="btn" ${act('reopenAfterModal', 'openCardExpenseForm', cardId, 'lump')}>＋ Nhập tổng theo tháng</button>
+      <button class="btn" ${act('reopenAfterModal', 'openInstallment', cardId)}>＋ Thêm khoản trả góp</button>`);
 }
 
 function openInstallment(cardId = '', id = '') {

@@ -189,10 +189,13 @@ function modal(title, bodyHtml, onSubmit, submitText = 'Lưu') {
   if (!dlg.open) dlg.showModal();
 }
 // info-only modal (no form submit action)
-function infoModal(title, bodyHtml) {
+function modalToolbar(buttons) {
+  return buttons ? `<div class="modal-toolbar row wrap">${buttons}</div>` : '';
+}
+function infoModal(title, bodyHtml, buttons) {
   const dlg = $('#modal'), mb = $('#modalBody'), form = $('#modalForm');
   mb.innerHTML = `<div class="modal-head"><h3>${esc(title)}</h3><button class="mini-btn" type="button" aria-label="Đóng" ${act('closeModal')}>✕</button></div>` +
-    `<div class="modal-content">${bodyHtml}</div>` +
+    modalToolbar(buttons) + `<div class="modal-content">${bodyHtml}</div>` +
     `<div class="modal-actions"><button class="btn primary" type="button" ${act('closeModal')}>Đóng</button></div>`;
   form.onsubmit = e => e.preventDefault();
   if (!dlg.open) dlg.showModal();

@@ -39,8 +39,8 @@ function openCategoryTransactions(type, categoryId, categoryName) {
       <div class="tx-actions"><button class="btn sm" aria-label="Xóa" ${act('deleteTransactionFromCategory', t.id, type, categoryId, categoryName)}>Xóa</button></div>
     </div>`).join('');
   infoModal(`${esc(categoryName)} · Tháng ${fmtMonthKey(state.month)}`, `
-    <div class="list">${list || '<div class="empty compact">Chưa có giao dịch nào.</div>'}</div>
-    <button class="btn primary mt-14" ${act('reopenAfterModal', 'openQuickEntry', { transaction_type: type, category_id: categoryId })}>＋ Thêm giao dịch</button>`);
+    <div class="list">${list || '<div class="empty compact">Chưa có giao dịch nào.</div>'}</div>`,
+    `<button class="btn primary" ${act('reopenAfterModal', 'openQuickEntry', { transaction_type: type, category_id: categoryId })}>＋ Thêm giao dịch</button>`);
 }
 function incomeColumn() {
   const cats = F.orderedCategories('income');
@@ -105,8 +105,8 @@ function openCreditColumnManager() {
     return `<div class="tx"><div class="tx-main"><strong>${esc(card.name)}</strong><span>${esc(card.currency || state.base)}${inst.length ? ` · ${inst.length} khoản trả góp` : ''}</span></div><div class="tx-actions"><button class="btn sm" ${act('reopenAfterModal', 'openCardLedger', card.id)}>Xem danh sách</button></div></div>`;
   }).join('');
   infoModal('Cài đặt · Thẻ & trả góp', `<p class="note">Chi tiêu bằng thẻ và trả góp chỉ nằm trong cột này — không tự động đưa sang Chi biến động, không tự động trừ tài khoản ngân hàng.</p>
-    <div class="list">${rows || '<div class="empty compact">Chưa có thẻ tín dụng.</div>'}</div>
-    <button class="btn primary mt-14" ${act('reopenAfterModal', 'openCreditCard')}>＋ Thẻ tín dụng mới</button>`);
+    <div class="list">${rows || '<div class="empty compact">Chưa có thẻ tín dụng.</div>'}</div>`,
+    `<button class="btn primary" ${act('reopenAfterModal', 'openCreditCard')}>＋ Thẻ tín dụng mới</button>`);
 }
 // ---------------------------------------------------------------------
 // Bảng nháp — a free-form 4-column scratchpad, entirely separate from the
@@ -152,9 +152,11 @@ function scratchColumn(no) {
     </div>`;
   }).join('');
   return `<section class="card money-column scratch">
-    <div class="money-column-head"><input class="scratch-title" type="text" placeholder="Cột ${no}" value="${esc(scratchColumnName(no))}" data-col="${no}"></div>
+    <div class="money-column-head">
+      <input class="scratch-title" type="text" placeholder="Cột ${no}" value="${esc(scratchColumnName(no))}" data-col="${no}">
+      <button class="btn sm" type="button" ${act('addScratchItem', no)}>＋ Thêm dòng</button>
+    </div>
     <div class="scratch-items">${rows || '<div class="money-empty">Chưa có dòng nào</div>'}</div>
-    <button class="btn sm mt-8" type="button" ${act('addScratchItem', no)}>＋ Thêm dòng</button>
     <div class="money-total"><span>Tổng</span><strong>${money(total)}</strong></div>
   </section>`;
 }
@@ -181,6 +183,7 @@ function toggleScratchBoard() {
   render();
 }
 async function addScratchItem(columnNo) {
+  const month = state.month;
   try {
     // If this column is still just showing the live mẫu preview (no real
     // rows yet), commit ALL of its mẫu rows for real first — otherwise
@@ -191,11 +194,15 @@ async function addScratchItem(columnNo) {
     const hasReal = (state.scratchItems || []).some(x => x.column_no === columnNo);
     if (!hasReal) {
       for (const t of (state.scratchTemplates || []).filter(x => x.column_no === columnNo)) {
-        await api.scratch('save_item', { column_no: columnNo, month: monthDate(state.month), label: t.label, amount: t.amount, sign: t.sign });
+        await api.scratch('save_item', { column_no: columnNo, month: monthDate(month), label: t.label, amount: t.amount, sign: t.sign });
       }
     }
-    await api.scratch('save_item', { column_no: columnNo, month: monthDate(state.month), label: '', amount: 0, sign: 1 });
+    const saved = await api.scratch('save_item', { column_no: columnNo, month: monthDate(month), label: '', amount: 0, sign: 1 });
     await window.refresh();
+    if (state.month === month && saved?.id) {
+      const row = $$('.scratch-row').find(item => item.dataset.id === String(saved.id));
+      row?.querySelector('.scratch-label').focus();
+    }
   } catch (e) { toast(e.message, true); }
 }
 async function deleteScratchItem(id) {
